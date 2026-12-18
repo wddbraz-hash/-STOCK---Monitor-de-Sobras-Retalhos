@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8" />
@@ -193,7 +193,7 @@
         <button class="btn-light active" id="btnViewDetail" onclick="setStockMode('detail')">Por Posição (Detalhado)</button>
         <button class="btn-light" id="btnViewGroup" onclick="setStockMode('group')">Consolidado por Material</button>
         <select id="stockLocFilter" onchange="renderStock()"><option value="ALL">Todos Endereços</option></select>
-        <select id="stockBandFilter" onchange="renderStock()">
+        <select id="stockLoteFilter" onchange="renderStock()"><option value="ALL">Todos Lotes / Reservas</option><option value="RESERVED">Somente Reservados</option><option value="FREE">Somente Livres</option></select><select id="stockBandFilter" onchange="renderStock()">
           <option value="ALL">Todos os Portes</option>
           <option value="GRANDE">Grande (≥ 1,00 m²)</option>
           <option value="MEDIO">Médio (0,30–0,99 m²)</option>
@@ -263,6 +263,16 @@ function populateLocFilter() {
   const locs = [...new Set(DATA.stock.map(r => r.loc))].sort();
   sel.innerHTML = '<option value="ALL">Todos Endereços</option>' + locs.map(l => `<option value="${l}">${l}</option>`).join('');
   if (locs.includes(cur)) sel.value = cur;
+  const lSel = document.getElementById('stockLoteFilter');
+  if (lSel) {
+    const lCur = lSel.value;
+    const lSet = new Set();
+    DATA.stock.forEach(r => {
+      if (r.lotes) r.lotes.split(',').forEach(x => { const nm = x.replace(/\s*\(\d+\s*un\.\)/, '').trim(); if (nm) lSet.add(nm); });
+    });
+    lSel.innerHTML = '<option value="ALL">Todos Lotes / Reservas</option><option value="RESERVED">Somente Reservados (Com Lote)</option><option value="FREE">Somente Livres (Sem Lote)</option>' + [...lSet].sort().map(l => `<option value="${l}">Lote: ${l}</option>`).join('');
+    if ([...lSel.options].some(o => o.value === lCur)) lSel.value = lCur;
+  }
 }
 
 function renderAll() {
@@ -379,16 +389,19 @@ function renderMovements() {
 }
 
 function renderStock() {
-  const loc = document.getElementById('stockLocFilter').value;
+  const loc = document.getElementById('stockLocFilter').value; const loteF = document.getElementById('stockLoteFilter') ? document.getElementById('stockLoteFilter').value : 'ALL';
   const band = document.getElementById('stockBandFilter').value;
   const q = document.getElementById('stockSearch').value.toLowerCase();
 
   const filtered = DATA.stock.filter(r => {
     if (loc !== 'ALL' && r.loc !== loc) return false;
+    if (loteF === 'RESERVED' && !r.lotes) return false;
+    if (loteF === 'FREE' && r.lotes) return false;
+    if (loteF !== 'ALL' && loteF !== 'RESERVED' && loteF !== 'FREE' && !(r.lotes && r.lotes.includes(loteF))) return false;
     if (band === 'GRANDE' && r.area < 1.0) return false;
     if (band === 'MEDIO' && (r.area < 0.3 || r.area >= 1.0)) return false;
     if (band === 'PEQUENO' && r.area >= 0.3) return false;
-    if (q && !(`${r.itemId} ${r.pid} ${r.barcode} ${r.cod} ${r.mat} ${r.comp}x${r.larg}`.toLowerCase().includes(q))) return false;
+    if (q && !(`${r.itemId} ${r.pid} ${r.barcode} ${r.lotes || ""} ${r.cod} ${r.mat} ${r.comp}x${r.larg}`.toLowerCase().includes(q))) return false;
     return true;
   });
 
@@ -398,7 +411,7 @@ function renderStock() {
   if (stockMode === 'detail') {
     head.innerHTML = `<tr>
       <th>End.</th><th>ID Peça (ItemId)</th><th>ID Prod.</th><th>Cód.</th><th>Material</th><th class="num">Esp.</th><th class="num">Comp. × Larg.</th>
-      <th class="num">Área Unit.</th><th class="num">Est.</th><th class="num">Res.</th><th class="num">Disp.</th><th class="num">Chapas Eq.</th>
+      <th class="num">Área Unit.</th><th class="num">Est.</th><th class="num">Res.</th><th>Lote / Reserva</th><th class="num">Disp.</th><th class="num">Chapas Eq.</th>
     </tr>`;
     body.innerHTML = filtered.map(r => {
       const ch = (r.area * r.est) / sheetArea(r.esp);
@@ -412,7 +425,7 @@ function renderStock() {
         <td class="num">${fmtInt(r.comp)} × ${fmtInt(r.larg)}</td>
         <td class="num">${fmtDec(r.area)} m²</td>
         <td class="num"><strong>${fmtInt(r.est)}</strong></td>
-        <td class="num" style="color:#b45309">${r.res || '—'}</td>
+        <td class="num" style="color:#b45309">${r.res || '—'}</td><td style="color:#b45309;font-weight:600">${r.lotes || '—'}</td>
         <td class="num" style="color:#047857;font-weight:700">${fmtInt(r.disp)}</td>
         <td class="num" style="color:#1e40af;font-weight:700">${fmtDec(ch)} ch.</td>
       </tr>`;
@@ -427,7 +440,7 @@ function renderStock() {
       grp[k].area += a; grp[k].ch += a / sheetArea(r.esp);
     });
     head.innerHTML = `<tr>
-      <th>Cód.</th><th>Material</th><th class="num">Esp.</th><th class="num">Est.</th><th class="num">Res.</th>
+      <th>Cód.</th><th>Material</th><th class="num">Esp.</th><th class="num">Est.</th><th class="num">Res.</th><th>Lote / Reserva</th>
       <th class="num">Disp.</th><th class="num">Área Total</th><th class="num">Chapas Eq.</th>
     </tr>`;
     body.innerHTML = Object.values(grp).sort((a, b) => b.area - a.area).map(g => `<tr>

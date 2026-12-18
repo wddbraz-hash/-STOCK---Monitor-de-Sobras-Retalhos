@@ -67,7 +67,7 @@ SELECT
     ISNULL(sd.P181_SheetL, 0) AS Comprimento,
     ISNULL(sd.P182_SheetW, 0) AS Largura,
     ISNULL(si.ItemIds, '') AS ItemIds,
-    ISNULL(si.Barcodes, '') AS Barcodes
+    ISNULL(si.Barcodes, '') AS Barcodes, ISNULL(lotes.LotesInfo, '') AS LotesInfo
 FROM dbo.view_Stock vs
 JOIN dbo.Product p ON vs.ProductId = p.Id
 LEFT JOIN dbo.Mat m ON p.P251_Mat = m.Id
@@ -97,6 +97,17 @@ OUTER APPLY (
             FOR XML PATH(''), TYPE
         ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS Barcodes
 ) si
+OUTER APPLY (
+    SELECT STUFF((
+        SELECT ', ' + b.Name + ' (' + CAST(SUM(a.ReservedQuantity - a.UsedQuantity) AS VARCHAR(10)) + ' un.)'
+        FROM dbo.Reservation a
+        INNER JOIN dbo.Project b ON a.ProjectId = b.Id
+        WHERE a.ProductId = vs.ProductId AND b.ReservationDate <= GETDATE()
+          AND (a.ReservedQuantity - a.UsedQuantity) > 0
+        GROUP BY b.Name
+        FOR XML PATH(''), TYPE
+    ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS LotesInfo
+) lotes
 ORDER BY vs.LocationName, m.P329_SheetThick DESC, Material, sd.P181_SheetL DESC
 "@
         $ad1 = New-Object System.Data.SqlClient.SqlDataAdapter($cmdStock)
@@ -165,7 +176,7 @@ ORDER BY q.QueueId DESC
             name = "$($r.ProductName)"; loc = "$($r.LocationName)"
             cod = "$($r.CodCor)"; mat = "$($r.Material)"; esp = [double]$r.Espessura
             comp = $comp; larg = $larg; area = $areaUnit; veio = $veioFmt
-            est = $qtdEst; res = $resAloc; disp = $disp
+            est = $qtdEst; res = $resAloc; disp = $disp; lotes = "$($r.LotesInfo)".Trim()
         })
     }
 
