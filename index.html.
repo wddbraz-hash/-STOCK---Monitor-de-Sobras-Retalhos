@@ -1,1 +1,641 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>Relatório de Estoque - ARDIS STOCK (Sobras e Retalhos)</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 13mm 11mm 14mm 11mm;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    color: #0F172A;
+    font-size: 9.5px;
+    line-height: 1.38;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .hero {
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 65%, #1E3A8A 100%);
+    color: #FFFFFF;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .hero h1 {
+    margin: 0 0 4px 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+  }
+  .hero .sub {
+    font-size: 10.5px;
+    color: #CBD5E1;
+  }
+  .hero-meta {
+    text-align: right;
+    font-size: 9.5px;
+    color: #E2E8F0;
+    line-height: 1.5;
+  }
+  .hero-pill {
+    display: inline-block;
+    background: rgba(59, 130, 246, 0.28);
+    border: 1px solid rgba(147, 197, 253, 0.45);
+    color: #DBEAFE;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 9px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .kpi {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-top: 3px solid #2563EB;
+    border-radius: 7px;
+    padding: 10px 12px;
+  }
+  .kpi.green { border-top-color: #059669; }
+  .kpi.amber { border-top-color: #D97706; }
+  .kpi.slate { border-top-color: #475569; }
+  .kpi-label {
+    font-size: 8.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #64748B;
+    font-weight: 700;
+  }
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0F172A;
+    margin: 2px 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-sub {
+    font-size: 8.5px;
+    color: #475569;
+  }
+  .panel {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 7px;
+    padding: 11px 13px;
+    margin-bottom: 11px;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #0F172A;
+    margin: 0 0 8px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #F1F5F9;
+    padding-bottom: 5px;
+  }
+  .legend {
+    font-size: 8.5px;
+    font-weight: 600;
+    color: #475569;
+    display: flex;
+    gap: 10px;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 11px;
+  }
+  .stacked-bar {
+    height: 14px;
+    border-radius: 5px;
+    overflow: hidden;
+    display: flex;
+    background: #F1F5F9;
+    margin: 4px 0 10px 0;
+  }
+  .band-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 0;
+    border-bottom: 1px dashed #F1F5F9;
+    font-size: 9px;
+  }
+  .band-row:last-child { border-bottom: none; }
+  .band-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+  .band-name { flex: 1; font-weight: 600; color: #1E293B; }
+  .band-vals { color: #475569; font-variant-numeric: tabular-nums; }
+  .insights {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-left: 3.5px solid #2563EB;
+    border-radius: 6px;
+    padding: 9px 12px;
+  }
+  .insights-title {
+    font-size: 10px;
+    font-weight: 700;
+    color: #1E3A8A;
+    margin-bottom: 4px;
+  }
+  .insights ul {
+    margin: 0;
+    padding-left: 16px;
+    color: #334155;
+    font-size: 9px;
+  }
+  .insights li { margin-bottom: 2px; }
 
+  .page-break { page-break-before: always; break-before: page; }
+  .section-heading {
+    font-size: 13px;
+    font-weight: 800;
+    color: #0F172A;
+    margin: 0 0 3px 0;
+  }
+  .section-sub {
+    font-size: 9px;
+    color: #64748B;
+    margin: 0 0 10px 0;
+  }
+
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  table.data-table thead { display: table-header-group; }
+  table.data-table tr { break-inside: avoid; page-break-inside: avoid; }
+  table.data-table th {
+    background: #1E293B;
+    color: #FFFFFF;
+    font-size: 8px;
+    font-weight: 700;
+    text-align: left;
+    padding: 5px 4px;
+    border-bottom: 1.5px solid #0F172A;
+  }
+  table.data-table th.num, table.data-table td.num { text-align: right; }
+  table.data-table th.center, table.data-table td.center { text-align: center; }
+  table.data-table td {
+    padding: 3.6px 4px;
+    border-bottom: 1px solid #E2E8F0;
+    font-size: 8px;
+    color: #1E293B;
+    vertical-align: middle;
+  }
+  table.data-table tbody tr:nth-child(even) { background: #F8FAFC; }
+  table.detail-table td { font-size: 7.7px; padding: 3px 3.5px; }
+  td.code { font-family: Consolas, monospace; font-weight: 700; color: #0F172A; }
+  td.mat { font-weight: 500; }
+  td.bold { font-weight: 700; }
+  td.muted { color: #64748B; }
+  td.nowrap { white-space: nowrap; }
+  td.amber { color: #B45309; font-weight: 600; }
+  td.ok-disp { color: #047857; font-weight: 700; }
+  td.zero-disp { color: #DC2626; font-weight: 700; }
+
+  .badge {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 99px;
+    font-size: 7px;
+    font-weight: 700;
+  }
+  .badge-green { background: #D1FAE5; color: #065F46; }
+  .badge-blue { background: #DBEAFE; color: #1E40AF; }
+  .badge-gray { background: #E2E8F0; color: #334155; }
+
+  .loc-block { margin-bottom: 14px; }
+  .loc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    border-left: 4px solid #0F172A;
+    border-radius: 5px;
+    padding: 6px 10px;
+    margin-bottom: 5px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .loc-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10.5px;
+    color: #0F172A;
+  }
+  .loc-pill {
+    background: #0F172A;
+    color: #FFFFFF;
+    font-size: 7.5px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.4px;
+  }
+  .loc-stats {
+    display: flex;
+    gap: 6px;
+    font-size: 8.5px;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+  }
+  .amber-txt { color: #B45309; }
+  .green-txt { color: #047857; }
+  .footnote {
+    margin-top: 8px;
+    font-size: 8px;
+    color: #64748B;
+  }
+</style>
+</head>
+<body>
+
+  <!-- PÁGINA 1: PAINEL EXECUTIVO -->
+  <div class="hero">
+    <div>
+      <div class="hero-pill">ARDIS STOCK · INVENTÁRIO DE SOBRAS E RETALHOS</div>
+      <h1>Relatório Visual de Estoque</h1>
+      <div class="sub">Visão gerencial e inventário completo de chapas/retalhos armazenados no depósito SOBRAS</div>
+    </div>
+    <div class="hero-meta">
+      <div><strong>Servidor:</strong> ITAPEMA</div>
+      <div><strong>Banco:</strong> Ardis_Stock</div>
+      <div><strong>Extração:</strong> 18/12/2026 às 08:29</div>
+      <div><strong>Escopo:</strong> 100% Retalhos (-R)</div>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Estoque Físico Total</div>
+      <div class="kpi-val">1.768 un.</div>
+      <div class="kpi-sub">1.124 SKUs · ≈ <strong>234,9 chapas eq.</strong></div>
+    </div>
+    <div class="kpi slate">
+      <div class="kpi-label">Área &amp; Chapas Equivalentes</div>
+      <div class="kpi-val">1.196,30 m²</div>
+      <div class="kpi-sub"><strong>≈ 234,87 ch.</strong> (2750×1850 / 8mm 2850×1850)</div>
+    </div>
+    <div class="kpi green">
+      <div class="kpi-label">Saldo Livre (Disponível)</div>
+      <div class="kpi-val">1.434 un.</div>
+      <div class="kpi-sub">944,43 m² · <strong>≈ 185,5 ch. livres</strong></div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Reservas &amp; Variedade</div>
+      <div class="kpi-val">334 un.</div>
+      <div class="kpi-sub">80 materiais · 13 endereços</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <span>Distribuição por Endereço de Armazenagem (SOBRAS)</span>
+      <div class="legend">
+        <span><i class="dot" style="background:#059669;"></i> Disponível</span>
+        <span><i class="dot" style="background:#F59E0B;"></i> Reservado</span>
+      </div>
+    </div>
+    <svg viewBox="0 0 680 360" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Segoe UI', Arial, sans-serif;">
+<text x="64" y="23" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">CH-ESP</text>
+<rect x="72" y="10" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="10" width="378.9" height="18" rx="3" fill="#059669"/>
+<rect x="450.9" y="10" width="44.1" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="23" font-size="9.8" fill="#334155" font-weight="600">940 un. · 648,7 m² · 127,5 ch.</text>
+<text x="64" y="49" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">AMD</text>
+<rect x="72" y="36" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="36" width="126.9" height="18" rx="3" fill="#059669"/>
+<rect x="198.9" y="36" width="50.4" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="49" font-size="9.8" fill="#334155" font-weight="600">394 un. · 328,4 m² · 64,5 ch.</text>
+<text x="64" y="75" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">S6-PTO</text>
+<rect x="72" y="62" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="62" width="13.5" height="18" rx="3" fill="#059669"/>
+<rect x="85.5" y="62" width="32.9" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="75" font-size="9.8" fill="#334155" font-weight="600">103 un. · 70,7 m² · 13,9 ch.</text>
+<text x="64" y="101" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">S6-BARR</text>
+<rect x="72" y="88" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="88" width="37.8" height="18" rx="3" fill="#059669"/>
+<rect x="109.8" y="88" width="0.5" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="101" font-size="9.8" fill="#334155" font-weight="600">85 un. · 36,1 m² · 7,1 ch.</text>
+<text x="64" y="127" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">S5-GENG</text>
+<rect x="72" y="114" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="114" width="33.3" height="18" rx="3" fill="#059669"/>
+<rect x="105.3" y="114" width="3.2" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="127" font-size="9.8" fill="#334155" font-weight="600">81 un. · 24,4 m² · 4,8 ch.</text>
+<text x="64" y="153" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">PP -PTO</text>
+<rect x="72" y="140" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="140" width="22.9" height="18" rx="3" fill="#059669"/>
+<rect x="95.0" y="140" width="6.7" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="153" font-size="9.8" fill="#334155" font-weight="600">66 un. · 39,9 m² · 7,6 ch.</text>
+<text x="64" y="179" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">S4-NORD</text>
+<rect x="72" y="166" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="166" width="21.2" height="18" rx="3" fill="#059669"/>
+<text x="503" y="179" font-size="9.8" fill="#334155" font-weight="600">47 un. · 14,5 m² · 2,9 ch.</text>
+<text x="64" y="205" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">F4-FRJ</text>
+<rect x="72" y="192" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="192" width="1.8" height="18" rx="3" fill="#059669"/>
+<rect x="73.8" y="192" width="6.3" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="205" font-size="9.8" fill="#334155" font-weight="600">18 un. · 7,2 m² · 1,4 ch.</text>
+<text x="64" y="231" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">F1-FRJ</text>
+<rect x="72" y="218" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="218" width="4.5" height="18" rx="3" fill="#059669"/>
+<rect x="76.5" y="218" width="1.3" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="231" font-size="9.8" fill="#334155" font-weight="600">13 un. · 7,1 m² · 1,4 ch.</text>
+<text x="64" y="257" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">S4-EBAN</text>
+<rect x="72" y="244" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72.0" y="244" width="3.2" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="257" font-size="9.8" fill="#334155" font-weight="600">7 un. · 9,4 m² · 1,8 ch.</text>
+<text x="64" y="283" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">S5-FRJ-9</text>
+<rect x="72" y="270" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="270" width="2.7" height="18" rx="3" fill="#059669"/>
+<text x="503" y="283" font-size="9.8" fill="#334155" font-weight="600">6 un. · 6,1 m² · 1,2 ch.</text>
+<text x="64" y="309" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">F3-FRJ</text>
+<rect x="72" y="296" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="296" width="0.5" height="18" rx="3" fill="#059669"/>
+<rect x="72.5" y="296" width="1.3" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="309" font-size="9.8" fill="#334155" font-weight="600">4 un. · 3,3 m² · 0,7 ch.</text>
+<text x="64" y="335" text-anchor="end" font-size="10.5" font-weight="600" fill="#1E293B">F2-FRJ</text>
+<rect x="72" y="322" width="423" height="18" rx="3" fill="#F1F5F9"/>
+<rect x="72" y="322" width="1.3" height="18" rx="3" fill="#059669"/>
+<rect x="73.3" y="322" width="0.5" height="18" rx="2" fill="#F59E0B"/>
+<text x="503" y="335" font-size="9.8" fill="#334155" font-weight="600">4 un. · 0,6 m² · 0,1 ch.</text>
+</svg>
+  </div>
+
+  <div class="two-col">
+    <div class="panel" style="margin-bottom:0;">
+      <div class="panel-title"><span>Área e Peças por Espessura</span></div>
+      <svg viewBox="0 0 345 160" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Segoe UI', Arial, sans-serif;">
+<text x="40" y="20" text-anchor="end" font-size="11" font-weight="700" fill="#1E293B">15 mm</text>
+<rect x="46" y="8" width="161" height="15" rx="3" fill="#F1F5F9"/>
+<rect x="46" y="8" width="161.0" height="15" rx="3" fill="#2563EB"/>
+<text x="214" y="20" font-size="9.5" font-weight="700" fill="#1E40AF">673,4 m² · 132,4 ch.</text>
+<text x="46" y="35" font-size="8.6" fill="#64748B">1.195 un. (102,5 ch. liv.) · chapa 2750×1850</text>
+<text x="40" y="56" text-anchor="end" font-size="11" font-weight="700" fill="#1E293B">9 mm</text>
+<rect x="46" y="44" width="161" height="15" rx="3" fill="#F1F5F9"/>
+<rect x="46" y="44" width="97.5" height="15" rx="3" fill="#0EA5E9"/>
+<text x="214" y="56" font-size="9.5" font-weight="700" fill="#1E40AF">408,0 m² · 80,2 ch.</text>
+<text x="46" y="71" font-size="8.6" fill="#64748B">448 un. (63,8 ch. liv.) · chapa 2750×1850</text>
+<text x="40" y="92" text-anchor="end" font-size="11" font-weight="700" fill="#1E293B">6 mm</text>
+<rect x="46" y="80" width="161" height="15" rx="3" fill="#F1F5F9"/>
+<rect x="46" y="80" width="17.9" height="15" rx="3" fill="#14B8A6"/>
+<text x="214" y="92" font-size="9.5" font-weight="700" fill="#1E40AF">75,0 m² · 14,7 ch.</text>
+<text x="46" y="107" font-size="8.6" fill="#64748B">59 un. (14,5 ch. liv.) · chapa 2750×1850</text>
+<text x="40" y="128" text-anchor="end" font-size="11" font-weight="700" fill="#1E293B">8 mm</text>
+<rect x="46" y="116" width="161" height="15" rx="3" fill="#F1F5F9"/>
+<rect x="46" y="116" width="9.5" height="15" rx="3" fill="#6366F1"/>
+<text x="214" y="128" font-size="9.5" font-weight="700" fill="#1E40AF">39,9 m² · 7,6 ch.</text>
+<text x="46" y="143" font-size="8.6" fill="#64748B">66 un. (4,6 ch. liv.) · chapa 2850×1850</text>
+</svg>
+    </div>
+    <div class="panel" style="margin-bottom:0;">
+      <div class="panel-title"><span>Aproveitamento por Porte do Retalho</span></div>
+      <div class="stacked-bar">
+        <div style="width:55.90%;background:#059669;height:100%;" title="Grande (≥ 1,00 m²)"></div><div style="width:33.43%;background:#2563EB;height:100%;" title="Médio (0,30–0,99 m²)"></div><div style="width:10.67%;background:#94A3B8;height:100%;" title="Pequeno / Tira (< 0,30 m²)"></div>
+      </div>
+      
+            <div class="band-row">
+              <div class="band-dot" style="background:#059669;"></div>
+              <div class="band-name">Grande (≥ 1,00 m²)</div>
+              <div class="band-vals"><strong>400</strong> un. · <strong>668,7 m²</strong> · <strong>131,3 ch.</strong> (55,9%)</div>
+            </div>
+            
+            <div class="band-row">
+              <div class="band-dot" style="background:#2563EB;"></div>
+              <div class="band-name">Médio (0,30–0,99 m²)</div>
+              <div class="band-vals"><strong>728</strong> un. · <strong>399,9 m²</strong> · <strong>78,5 ch.</strong> (33,4%)</div>
+            </div>
+            
+            <div class="band-row">
+              <div class="band-dot" style="background:#94A3B8;"></div>
+              <div class="band-name">Pequeno / Tira (< 0,30 m²)</div>
+              <div class="band-vals"><strong>640</strong> un. · <strong>127,7 m²</strong> · <strong>25,1 ch.</strong> (10,7%)</div>
+            </div>
+            
+    </div>
+  </div>
+
+  <div class="insights" style="margin-top:11px;">
+    <div class="insights-title">Destaques Operacionais do Estoque Atual</div>
+    <ul>
+      <li><strong>Concentração física:</strong> Os endereços <strong>CH-ESP</strong> e <strong>AMD</strong> reúnem <strong>1.334 peças</strong> (977,0 m² — <strong>81,7%</strong> de toda a área em estoque).</li>
+      <li><strong>Alto potencial de reaproveitamento:</strong> Os <strong>400 retalhos grandes (≥ 1,00 m²)</strong> representam <strong>55,9%</strong> da área total (668,7 m²), sendo prioritários para otimização de corte.</li>
+      <li><strong>Reservas ativas:</strong> Há <strong>395 un.</strong> em reservas de projetos vigentes (<strong>334 un.</strong> alocadas sobre o saldo físico atual), restando <strong>1.434 peças</strong> imediatamente disponíveis.</li>
+    </ul>
+  </div>
+
+  <!-- PÁGINA 2: CONSOLIDADO POR MATERIAL -->
+  <div class="page-break">
+    <div class="section-heading">Consolidado por Material e Espessura (80 Materiais)</div>
+    <div class="section-sub">Ordenado por área total (m²). Conversão em chapas: padrão 2.750×1.850 mm (6/9/15 mm = 5,0875 m²) e 2.850×1.850 mm (8 mm = 5,2725 m²).</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="num" style="width:7mm;">#</th>
+          <th style="width:12mm;">Cód.</th>
+          <th style="width:55mm;">Material / Padrão</th>
+          <th class="num" style="width:11mm;">Esp.</th>
+          <th class="num" style="width:9mm;">SKUs</th>
+          <th class="num" style="width:10mm;">Est.</th>
+          <th class="num" style="width:9mm;">Res.</th>
+          <th class="num" style="width:10mm;">Disp.</th>
+          <th class="num" style="width:15mm;">Área m²</th>
+          <th class="num" style="width:14mm;">Ch. Tot.</th>
+          <th class="num" style="width:13mm;">Ch. Liv.</th>
+          <th class="num" style="width:21mm;">Maior Peça</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+            <tr>
+              <td class="num muted">1</td>
+              <td class="code">12516</td>
+              <td class="mat">AMENDOEIRA B 9 MM</td>
+              <td class="num">9 mm</td>
+              <td class="num">108</td>
+              <td class="num bold">258</td>
+              <td class="num amber">32</td>
+              <td class="num ok-disp">226</td>
+              <td class="num bold">250,93</td>
+              <td class="num bold" style="color:#1E40AF;">49,32</td>
+              <td class="num ok-disp">40,97</td>
+              <td class="num nowrap">2.750 × 1.180,8</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">2</td>
+              <td class="code">12492</td>
+              <td class="mat">AMENDOEIRA BOLD 2F  15MM</td>
+              <td class="num">15 mm</td>
+              <td class="num">68</td>
+              <td class="num bold">136</td>
+              <td class="num amber">80</td>
+              <td class="num ok-disp">56</td>
+              <td class="num bold">76,55</td>
+              <td class="num bold" style="color:#1E40AF;">15,05</td>
+              <td class="num ok-disp">4,28</td>
+              <td class="num nowrap">2.750 × 863,6</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">3</td>
+              <td class="code">01561</td>
+              <td class="mat">MDF BP 09 1F PRETO TX 1F</td>
+              <td class="num">9 mm</td>
+              <td class="num">40</td>
+              <td class="num bold">62</td>
+              <td class="num amber">31</td>
+              <td class="num ok-disp">31</td>
+              <td class="num bold">46,05</td>
+              <td class="num bold" style="color:#1E40AF;">9,05</td>
+              <td class="num ok-disp">3,71</td>
+              <td class="num nowrap">2.750 × 768,8</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">4</td>
+              <td class="code">12983</td>
+              <td class="mat">TEKA ARTIC</td>
+              <td class="num">15 mm</td>
+              <td class="num">56</td>
+              <td class="num bold">89</td>
+              <td class="num amber">1</td>
+              <td class="num ok-disp">88</td>
+              <td class="num bold">44,34</td>
+              <td class="num bold" style="color:#1E40AF;">8,71</td>
+              <td class="num ok-disp">8,66</td>
+              <td class="num nowrap">2.750 × 1.541,6</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">5</td>
+              <td class="code">13309</td>
+              <td class="mat">LINO15MM</td>
+              <td class="num">15 mm</td>
+              <td class="num">39</td>
+              <td class="num bold">86</td>
+              <td class="num amber">—</td>
+              <td class="num ok-disp">86</td>
+              <td class="num bold">31,52</td>
+              <td class="num bold" style="color:#1E40AF;">6,20</td>
+              <td class="num ok-disp">6,20</td>
+              <td class="num nowrap">1.890 × 1.850</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">6</td>
+              <td class="code">01919</td>
+              <td class="mat">MDF BP 15 2F BEGE TX 2F</td>
+              <td class="num">15 mm</td>
+              <td class="num">11</td>
+              <td class="num bold">23</td>
+              <td class="num amber">—</td>
+              <td class="num ok-disp">23</td>
+              <td class="num bold">30,44</td>
+              <td class="num bold" style="color:#1E40AF;">5,98</td>
+              <td class="num ok-disp">5,98</td>
+              <td class="num nowrap">1.920,8 × 1.850</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">7</td>
+              <td class="code">00052</td>
+              <td class="mat">MDF CRU 09</td>
+              <td class="num">9 mm</td>
+              <td class="num">28</td>
+              <td class="num bold">47</td>
+              <td class="num amber">3</td>
+              <td class="num ok-disp">44</td>
+              <td class="num bold">30,14</td>
+              <td class="num bold" style="color:#1E40AF;">5,92</td>
+              <td class="num ok-disp">5,60</td>
+              <td class="num nowrap">2.750 × 640,8</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">8</td>
+              <td class="code">00029</td>
+              <td class="mat">MDF BP 15 2F PRETO TX 2F</td>
+              <td class="num">15 mm</td>
+              <td class="num">31</td>
+              <td class="num bold">44</td>
+              <td class="num amber">44</td>
+              <td class="num zero-disp">0</td>
+              <td class="num bold">27,17</td>
+              <td class="num bold" style="color:#1E40AF;">5,34</td>
+              <td class="num zero-disp">0,00</td>
+              <td class="num nowrap">2.750 × 1.240</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">9</td>
+              <td class="code">13314</td>
+              <td class="mat">AMEIXA NEGRA  9mm</td>
+              <td class="num">9 mm</td>
+              <td class="num">29</td>
+              <td class="num bold">36</td>
+              <td class="num amber">2</td>
+              <td class="num ok-disp">34</td>
+              <td class="num bold">27,11</td>
+              <td class="num bold" style="color:#1E40AF;">5,33</td>
+              <td class="num ok-disp">5,11</td>
+              <td class="num nowrap">770,8 × 1.850</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">10</td>
+              <td class="code">13643</td>
+              <td class="mat">CARVALH HANO 06MM</td>
+              <td class="num">6 mm</td>
+              <td class="num">11</td>
+              <td class="num bold">19</td>
+              <td class="num amber">—</td>
+              <td class="num ok-disp">19</td>
+              <td class="num bold">26,03</td>
+              <td class="num bold" style="color:#1E40AF;">5,12</td>
+              <td class="num ok-disp">5,12</td>
+              <td class="num nowrap">2.750 × 790</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">11</td>
+              <td class="code">03924</td>
+              <td class="mat">MDF BP 15 2F GENGIBRE TATTO 2F</td>
+              <td class="num">15 mm</td>
+              <td class="num">55</td>
+              <td class="num bold">81</td>
+              <td class="num amber">7</td>
+              <td class="num ok-disp">74</td>
+              <td class="num bold">24,44</td>
+              <td class="num bold" style="color:#1E40AF;">4,80</td>
+              <td class="num ok-disp">4,04</td>
+              <td class="num nowrap">2.750 × 638,6</td>
+            </tr>
+            
+            <tr>
+              <td class="num muted">12</td>
+              <td class="code">07615</td>
+              <td class="mat">MDF BP 15 2F CASTANHO PORO 2F</td>
+              <td class="num">15 mm</td>
+              <td class=
