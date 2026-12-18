@@ -1,4 +1,4 @@
-@echo off
+﻿@echo off
 chcp 65001 >nul
 cd /d "%~dp0"
 
@@ -15,3 +15,4 @@ git push origin main
 echo.
 echo Concluido!
 timeout /t 4 >nul
+
