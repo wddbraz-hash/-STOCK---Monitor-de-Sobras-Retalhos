@@ -30,7 +30,7 @@
     cursor: pointer; border-bottom: 3px solid transparent; font-size: 13px;
   }
   .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
-  .container { max-width: 1320px; margin: 20px auto; padding: 0 20px; }
+  .container { max-width: 1360px; margin: 20px auto; padding: 0 20px; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
   .kpi { background: var(--card); border: 1px solid var(--border); border-top: 4px solid var(--primary); border-radius: 8px; padding: 14px 16px; }
   .kpi.green { border-top-color: var(--green); }
@@ -60,6 +60,7 @@
   td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
   tr:nth-child(even) { background: #f8fafc; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .mono { font-family: Consolas, monospace; font-weight: 700; color: #1e3a8a; }
   .badge { padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; }
   .b-green { background: #d1fae5; color: #065f46; }
   .b-blue { background: #dbeafe; color: #1e40af; }
@@ -147,7 +148,7 @@
         <table>
           <thead>
             <tr>
-              <th>Data / Hora</th><th>Tipo</th><th>Endereço</th><th>Cód.</th><th>Material</th>
+              <th>Data / Hora</th><th>Tipo</th><th>Endereço</th><th>ID Prod.</th><th>Cód.</th><th>Material</th>
               <th class="num">Esp.</th><th class="num">Comp. × Larg.</th><th class="num">Área</th><th class="num">Chapas</th><th class="num">Qtd</th>
             </tr>
           </thead>
@@ -167,7 +168,7 @@
           <option value="SAIDA">Saídas</option>
           <option value="TRANSFERENCIA">Transferências</option>
         </select>
-        <input type="text" id="movSearch" placeholder="Buscar código ou material..." oninput="renderMovements()" />
+        <input type="text" id="movSearch" placeholder="Buscar ID peça, código ou material..." oninput="renderMovements()" style="min-width:240px;" />
         <button class="btn-light" onclick="exportCSV('movements')">Exportar CSV</button>
         <span id="movSummary" style="margin-left:auto;font-weight:600;color:#334155;"></span>
       </div>
@@ -175,7 +176,7 @@
         <table>
           <thead>
             <tr>
-              <th>Data / Hora</th><th>Tipo</th><th>Endereço</th><th>Cód.</th><th>Material</th>
+              <th>Data / Hora</th><th>Tipo</th><th>Endereço</th><th>ID Prod.</th><th>Cód.</th><th>Material</th>
               <th class="num">Esp.</th><th class="num">Comp. × Larg.</th><th class="num">Área Total</th><th class="num">Chapas Eq.</th><th class="num">Qtd</th>
             </tr>
           </thead>
@@ -198,7 +199,7 @@
           <option value="MEDIO">Médio (0,30–0,99 m²)</option>
           <option value="PEQUENO">Pequeno (&lt; 0,30 m²)</option>
         </select>
-        <input type="text" id="stockSearch" placeholder="Buscar código, material ou medida..." oninput="renderStock()" />
+        <input type="text" id="stockSearch" placeholder="Buscar ID peça (ItemId), código, material..." oninput="renderStock()" style="min-width:260px;" />
         <button class="btn-light" onclick="exportCSV('stock')">Exportar CSV</button>
       </div>
       <div class="table-wrap">
@@ -298,7 +299,6 @@ function renderAll() {
   document.getElementById('kpiOutPecas').textContent = `${fmtInt(outP)} un.`;
   document.getElementById('kpiOutArea').innerHTML = `${fmtDec(outA)} m² · <strong>≈ ${fmtDec(outC, 1)} chapas eq.</strong>`;
 
-  // Gráfico por endereço
   const locMap = {};
   DATA.stock.forEach(r => {
     if (!locMap[r.loc]) locMap[r.loc] = { disp: 0, res: 0, tot: 0, area: 0, ch: 0 };
@@ -318,7 +318,6 @@ function renderAll() {
       <div class="bar-val">${fmtInt(v.tot)} un. · ${fmtDec(v.ch, 1)} ch.</div>
     </div>`).join('');
 
-  // Gráfico por espessura
   const espMap = {};
   DATA.stock.forEach(r => {
     const k = Number(r.esp);
@@ -349,6 +348,7 @@ function movRowHtml(m) {
     <td>${m.dt}</td>
     <td><span class="badge ${cls}">${m.tipo}</span></td>
     <td>${m.loc}</td>
+    <td class="mono">${m.pid || '—'}</td>
     <td><strong>${m.cod}</strong></td>
     <td>${m.mat}</td>
     <td class="num">${m.esp} mm</td>
@@ -368,7 +368,7 @@ function renderMovements() {
   const filtered = DATA.movements.filter(m => {
     if (new Date(m.dt.replace(' ', 'T')) < cutoff) return false;
     if (tipo !== 'ALL' && m.tipo !== tipo) return false;
-    if (q && !(`${m.cod} ${m.mat} ${m.loc}`.toLowerCase().includes(q))) return false;
+    if (q && !(`${m.pid} ${m.cod} ${m.mat} ${m.loc}`.toLowerCase().includes(q))) return false;
     return true;
   });
 
@@ -388,7 +388,7 @@ function renderStock() {
     if (band === 'GRANDE' && r.area < 1.0) return false;
     if (band === 'MEDIO' && (r.area < 0.3 || r.area >= 1.0)) return false;
     if (band === 'PEQUENO' && r.area >= 0.3) return false;
-    if (q && !(`${r.cod} ${r.mat} ${r.comp}x${r.larg}`.toLowerCase().includes(q))) return false;
+    if (q && !(`${r.itemId} ${r.pid} ${r.barcode} ${r.cod} ${r.mat} ${r.comp}x${r.larg}`.toLowerCase().includes(q))) return false;
     return true;
   });
 
@@ -397,13 +397,15 @@ function renderStock() {
 
   if (stockMode === 'detail') {
     head.innerHTML = `<tr>
-      <th>End.</th><th>Cód.</th><th>Material</th><th class="num">Esp.</th><th class="num">Comp. × Larg.</th>
+      <th>End.</th><th>ID Peça (ItemId)</th><th>ID Prod.</th><th>Cód.</th><th>Material</th><th class="num">Esp.</th><th class="num">Comp. × Larg.</th>
       <th class="num">Área Unit.</th><th class="num">Est.</th><th class="num">Res.</th><th class="num">Disp.</th><th class="num">Chapas Eq.</th>
     </tr>`;
     body.innerHTML = filtered.map(r => {
       const ch = (r.area * r.est) / sheetArea(r.esp);
       return `<tr>
         <td><strong>${r.loc}</strong></td>
+        <td class="mono">${r.itemId || '—'}</td>
+        <td style="color:#64748b">${r.pid}</td>
         <td>${r.cod}</td>
         <td>${r.mat}</td>
         <td class="num">${r.esp} mm</td>
