@@ -51,17 +51,23 @@ function Get-DashboardPayload([int]$Days) {
     $conn = New-Object System.Data.SqlClient.SqlConnection($cfg.ConnStr)
     $conn.Open()
     try {
+        # 1. Estoque atual + ItemId e Barcode reais de View_ItemLocationBalance
         $cmdStock = $conn.CreateCommand()
         $cmdStock.CommandText = @"
 SELECT
-    vs.ProductId, p.Name AS ProductName, vs.LocationName,
-    vs.Quantity AS QtdEstoque, ISNULL(tr.ReservedQty, 0) AS QtdReservada,
+    vs.ProductId,
+    p.Name AS ProductName,
+    vs.LocationName,
+    vs.Quantity AS QtdEstoque,
+    ISNULL(tr.ReservedQty, 0) AS QtdReservada,
     ISNULL(m.P365_ColorCode, '') AS CodCor,
     ISNULL(NULLIF(LTRIM(RTRIM(m.P330_SheetRef)), ''), ISNULL(m.P331_SheetRemark, p.Name)) AS Material,
     ISNULL(m.P329_SheetThick, 0) AS Espessura,
     ISNULL(ltVeio.Label, '') AS Veio,
     ISNULL(sd.P181_SheetL, 0) AS Comprimento,
-    ISNULL(sd.P182_SheetW, 0) AS Largura
+    ISNULL(sd.P182_SheetW, 0) AS Largura,
+    ISNULL(si.ItemIds, '') AS ItemIds,
+    ISNULL(si.Barcodes, '') AS Barcodes
 FROM dbo.view_Stock vs
 JOIN dbo.Product p ON vs.ProductId = p.Id
 LEFT JOIN dbo.Mat m ON p.P251_Mat = m.Id
@@ -75,12 +81,29 @@ LEFT JOIN (
     GROUP BY a.ProductId
     HAVING SUM(a.ReservedQuantity - a.UsedQuantity) > 0
 ) tr ON vs.ProductId = tr.ProductId
+OUTER APPLY (
+    SELECT
+        STUFF((
+            SELECT DISTINCT ', ' + CAST(s.ItemId AS VARCHAR(20))
+            FROM dbo.View_ItemLocationBalance s
+            WHERE s.ProductId = vs.ProductId AND s.LocationId = vs.LocationId AND s.ItemLocationQuantity > 0
+            FOR XML PATH(''), TYPE
+        ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS ItemIds,
+        STUFF((
+            SELECT DISTINCT ', ' + LTRIM(RTRIM(CAST(s.P33x6_Barcode AS VARCHAR(50))))
+            FROM dbo.View_ItemLocationBalance s
+            WHERE s.ProductId = vs.ProductId AND s.LocationId = vs.LocationId AND s.ItemLocationQuantity > 0
+              AND s.P33x6_Barcode IS NOT NULL AND LTRIM(RTRIM(CAST(s.P33x6_Barcode AS VARCHAR(50)))) <> ''
+            FOR XML PATH(''), TYPE
+        ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS Barcodes
+) si
 ORDER BY vs.LocationName, m.P329_SheetThick DESC, Material, sd.P181_SheetL DESC
 "@
         $ad1 = New-Object System.Data.SqlClient.SqlDataAdapter($cmdStock)
         $dtStock = New-Object System.Data.DataTable
         $null = $ad1.Fill($dtStock)
 
+        # 2. Movimentações (Entradas e Saídas)
         $cmdMov = $conn.CreateCommand()
         $cmdMov.CommandText = @"
 SELECT
@@ -134,8 +157,12 @@ ORDER BY q.QueueId DESC
         $veioRaw = "$($r.Veio)".Trim()
         $veioFmt = if ($veioRaw -match "^(Comp|Length)") { "Comp." } elseif ($veioRaw -match "^(Larg|Width)") { "Larg." } else { "—" }
 
+        $itemIdStr = "$($r.ItemIds)".Trim()
+        if (-not $itemIdStr) { $itemIdStr = "$pidVal" }
+
         $stockList.Add([PSCustomObject]@{
-            pid = $pidVal; name = "$($r.ProductName)"; loc = "$($r.LocationName)"
+            pid = $pidVal; itemId = $itemIdStr; barcode = "$($r.Barcodes)".Trim()
+            name = "$($r.ProductName)"; loc = "$($r.LocationName)"
             cod = "$($r.CodCor)"; mat = "$($r.Material)"; esp = [double]$r.Espessura
             comp = $comp; larg = $larg; area = $areaUnit; veio = $veioFmt
             est = $qtdEst; res = $resAloc; disp = $disp
@@ -151,7 +178,8 @@ ORDER BY q.QueueId DESC
         $loc = if ("$($m.Tipo)" -eq "ENTRADA") { "$($m.LocalEntrada)" } elseif ("$($m.Tipo)" -eq "SAIDA") { "$($m.LocalSaida)" } else { "$($m.LocalSaida) -> $($m.LocalEntrada)" }
 
         $movList.Add([PSCustomObject]@{
-            id = [int]$m.QueueId; dt = $dt.ToString("yyyy-MM-dd HH:mm:ss"); day = $dt.ToString("yyyy-MM-dd")
+            id = [int]$m.QueueId; pid = [int]$m.ProductId
+            dt = $dt.ToString("yyyy-MM-dd HH:mm:ss"); day = $dt.ToString("yyyy-MM-dd")
             tipo = "$($m.Tipo)"; loc = $loc; cod = "$($m.CodCor)"; mat = "$($m.Material)"
             esp = [double]$m.Espessura; comp = $comp; larg = $larg; area = $areaUnit; qtd = [int]$m.Qtde
         })
@@ -163,8 +191,6 @@ ORDER BY q.QueueId DESC
         days = $Days; stock = $stockList; movements = $movList
     }
     $jsonStr = ($payload | ConvertTo-Json -Depth 4 -Compress)
-    
-    # Salva dados.json para publicação estática no GitHub Pages
     [System.IO.File]::WriteAllText($JsonOutPath, $jsonStr, [System.Text.Encoding]::UTF8)
     return $jsonStr
 }
@@ -179,8 +205,7 @@ function Send-Response($ctx, [int]$StatusCode, [string]$ContentType, [byte[]]$By
     $resp.OutputStream.Close()
 }
 
-# Gera o dados.json imediatamente ao iniciar
-try { $null = Get-DashboardPayload -Days 90 } catch { }
+try { $null = Get-DashboardPayload -Days 90 } catch { Write-Warning $_.Exception.Message }
 
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$Port/")
